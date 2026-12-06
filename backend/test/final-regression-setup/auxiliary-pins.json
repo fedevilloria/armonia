@@ -1,0 +1,15 @@
+{
+  "acl.test.ps1": "c9182f3d1057221609d4549e8abf91ffe4fdae0d524f20f2d65dbda75268c89c",
+  "core.cjs": "672cf71193954264a64c1783fbb9a014c4c1760f20c2d489b926d0875f81b57e",
+  "credentials.cjs": "a91240ac891d017494ef9aae4f83171f067500171922201ba72ef1eecaa5835c",
+  "directory-security.ps1": "2b6a3adf27e57f44d386aebb0d29026949a2acb132cd2253fa14d02bccec8483",
+  "password-validation.ps1": "1a492ef25c6dc63ff79a74388595f3ad482afda665ac506fd7af449093db6cd8",
+  "password-validation.test.cjs": "1e068fc76139943ff9bdc955b41bd334266df580de63bc503ddb1d3b013cc6c8",
+  "password-validation.test.ps1": "3a09059e72dff3adc8274d0ca2a27072030fb97bc16b69d26145dc07d19b8237",
+  "provision.cjs": "4f8850e5b8c929bd030f7a8f72a62ff48b596132295d8f796e674e4c919846a4",
+  "provision.test.cjs": "753ba9daa7169823cbd7eaea63b6129875687cc21a1266c82188ac3489e0be20",
+  "run-final-regression-setup.ps1": "bdd60a4f75fb1eb166b147563d1e5cc87e113bf399c043ffd9c1f19d3e003384",
+  "runner.cjs": "f2340933c29633ba575261dce949b70b22854ff4049876f2dc79be670303520f",
+  "stages.cjs": "df584f6a2b0b281403e5b55db79fb5e97f31e525f15bc2b32469ebf4c9b964a4",
+  "stages.test.cjs": "e4a53dcd3df46628d8f2e1aec747d5b9f69481a8b2da7c9e707563adcf90d17b"
+}

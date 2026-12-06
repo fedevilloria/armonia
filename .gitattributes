@@ -50,3 +50,30 @@
 /backend/test/run-attendance-postgres.ps1 -text
 /backend/test/run-attendance-v2-postgres.ps1 -text whitespace=cr-at-eol
 /backend/test/run-attendance-v3-postgres.ps1 -text whitespace=cr-at-eol,-blank-at-eof
+/backend/test/FINAL_REGRESSION_POSTGRES.md -text
+/backend/test/appointments-final-regression-audit.ts -text
+/backend/test/appointments-final-regression-authorization.ts -text
+/backend/test/appointments-final-regression-code.json -text
+/backend/test/appointments-final-regression-fixtures.ts -text
+/backend/test/appointments-final-regression-offline.spec.ts -text
+/backend/test/appointments-final-regression-postgres.support.ts -text
+/backend/test/appointments-final-regression-probe.ts -text
+/backend/test/appointments-final-regression.postgres.e2e-spec.ts -text
+/backend/test/final-regression-directory-security.ps1 -text
+/backend/test/final-regression-setup/acl.test.ps1 -text
+/backend/test/final-regression-setup/auxiliary-pins.json -text
+/backend/test/final-regression-setup/core.cjs -text
+/backend/test/final-regression-setup/credentials.cjs -text
+/backend/test/final-regression-setup/directory-security.ps1 -text
+/backend/test/final-regression-setup/password-validation.ps1 -text
+/backend/test/final-regression-setup/password-validation.test.cjs -text
+/backend/test/final-regression-setup/password-validation.test.ps1 -text
+/backend/test/final-regression-setup/provision.cjs -text
+/backend/test/final-regression-setup/provision.test.cjs -text
+/backend/test/final-regression-setup/run-final-regression-setup.ps1 -text
+/backend/test/final-regression-setup/runner.cjs -text
+/backend/test/final-regression-setup/source-pins.json -text
+/backend/test/final-regression-setup/stages.cjs -text
+/backend/test/final-regression-setup/stages.test.cjs -text
+/backend/test/jest-appointments-final-regression.json -text
+/backend/test/run-final-regression-postgres.ps1 -text whitespace=cr-at-eol,-blank-at-eof
