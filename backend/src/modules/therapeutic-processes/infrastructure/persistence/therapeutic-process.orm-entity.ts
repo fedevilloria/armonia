@@ -6,6 +6,7 @@ import {
   OneToOne,
   PrimaryGeneratedColumn,
   Index,
+  Unique,
 } from 'typeorm';
 import { ClinicalHistoryOrmEntity } from '../../../clinical-histories/infrastructure/persistence/clinical-history.orm-entity';
 import { PatientOrmEntity } from '../../../patients/infrastructure/persistence/patient.orm-entity';
@@ -17,6 +18,11 @@ import { TherapeuticProcessStateOrmEntity } from './therapeutic-process-state.or
   unique: true,
   where: '"idEstadoProcesoTerapeutico" = 1',
 })
+@Unique('UQ_therapeutic_process_booking_identity', [
+  'idProcesoTerapeutico',
+  'idProfesional',
+  'idPaciente',
+])
 @Entity('procesos_terapeuticos')
 export class TherapeuticProcessOrmEntity {
   @PrimaryGeneratedColumn()
@@ -36,6 +42,10 @@ export class TherapeuticProcessOrmEntity {
     foreignKeyConstraintName: 'FK_proceso_profesional',
   })
   professional!: Profesional;
+
+  // Reutiliza la columna de la relacion existente, sin crear una segunda FK.
+  @Column({ type: 'integer' })
+  idPaciente!: number;
 
   @ManyToOne(() => PatientOrmEntity, {
     nullable: false,

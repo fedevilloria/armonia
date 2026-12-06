@@ -9,6 +9,6 @@ export abstract class PatientAccessFactory {
 export class UnconfiguredPatientAccessFactory implements PatientAccessFactory {
   create(manager: EntityManager): PatientAccess {
     void manager;
-    return { canAssign: () => Promise.resolve(false) };
+    return { resolveForBooking: () => Promise.resolve(null) };
   }
 }

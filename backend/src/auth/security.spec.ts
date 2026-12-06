@@ -1,5 +1,8 @@
+import { RecordAppointmentAttendanceService } from '../modules/appointments/application/services/record-appointment-attendance.service';
+import { RescheduleAppointmentService } from '../modules/appointments/application/services/reschedule-appointment.service';
 import type { Server } from 'node:http';
 import { CreateAppointmentService } from '../modules/appointments/application/services/create-appointment.service';
+import { CancelAppointmentService } from '../modules/appointments/application/services/cancel-appointment.service';
 import {
   AppointmentTransaction,
   type AppointmentTransactionContext,
@@ -34,7 +37,7 @@ describe('HTTP authentication and professional ownership', () => {
     findByProfessionalAndDate: jest.fn(),
     save: jest.fn(),
   };
-  const patientAccess = { canAssign: jest.fn() };
+  const patientAccess = { resolveForBooking: jest.fn() };
   const bookingTransaction = { run: jest.fn() };
   const bookingClock = { now: () => new Date('2026-10-18T12:00:00Z') };
   const body = {
@@ -57,6 +60,15 @@ describe('HTTP authentication and professional ownership', () => {
         CreateAvailabilityService,
         GetFreeSlotsService,
         CreateAppointmentService,
+        {
+          provide: RecordAppointmentAttendanceService,
+          useValue: { execute: jest.fn() },
+        },
+        {
+          provide: RescheduleAppointmentService,
+          useValue: { execute: jest.fn() },
+        },
+        { provide: CancelAppointmentService, useValue: { execute: jest.fn() } },
         { provide: AppointmentTransaction, useValue: bookingTransaction },
         { provide: Clock, useValue: bookingClock },
         {
@@ -89,7 +101,7 @@ describe('HTTP authentication and professional ownership', () => {
   });
   beforeEach(() => {
     jest.clearAllMocks();
-    patientAccess.canAssign.mockResolvedValue(false);
+    patientAccess.resolveForBooking.mockResolvedValue(null);
     bookingAppointments.findByProfessionalAndDate.mockResolvedValue([]);
     bookingAppointments.save.mockImplementation((value: Appointment) =>
       Promise.resolve(
@@ -104,6 +116,7 @@ describe('HTTP authentication and professional ownership', () => {
           new Date(),
           new Date(),
           value.createdByUserId,
+          value.therapeuticProcessId,
         ),
       ),
     );
@@ -212,6 +225,26 @@ describe('HTTP authentication and professional ownership', () => {
     await createBooking().send(bookingInput).expect(401);
     expect(bookingTransaction.run).not.toHaveBeenCalled();
   });
+  it('rejects an invalid booking JWT before opening a transaction', async () => {
+    await createBooking()
+      .auth('invalid.jwt.signature', { type: 'bearer' })
+      .send(bookingInput)
+      .expect(401);
+    expect(bookingTransaction.run).not.toHaveBeenCalled();
+  });
+  it('rejects a start outside availability without persisting', async () => {
+    resolver.resolve.mockResolvedValue(42);
+    patientAccess.resolveForBooking.mockResolvedValue({
+      therapeuticProcessId: 31,
+      patientId: 25,
+      professionalId: 42,
+    });
+    await createBooking()
+      .auth(token(), { type: 'bearer' })
+      .send(bookingInput)
+      .expect(400);
+    expect(bookingAppointments.save).not.toHaveBeenCalled();
+  });
   it('rejects an expired booking token', async () => {
     await createBooking()
       .auth(jwt.sign({ sub: 7, rol: 'PROFESIONAL' }, { expiresIn: -1 }), {
@@ -236,6 +269,7 @@ describe('HTTP authentication and professional ownership', () => {
   });
   it.each([
     'professionalId',
+    'therapeuticProcessId',
     'duration',
     'endTime',
     'status',
@@ -273,7 +307,11 @@ describe('HTTP authentication and professional ownership', () => {
   });
   it('creates a booking with server-derived owner, creator, duration and status', async () => {
     resolver.resolve.mockResolvedValue(42);
-    patientAccess.canAssign.mockResolvedValue(true);
+    patientAccess.resolveForBooking.mockResolvedValue({
+      therapeuticProcessId: 31,
+      patientId: 25,
+      professionalId: 42,
+    });
     repository.findByProfessionalAndDay.mockResolvedValue([
       {
         id: 1,
@@ -299,12 +337,18 @@ describe('HTTP authentication and professional ownership', () => {
       status: 'RESERVED',
     });
     expect(bookingAppointments.save).toHaveBeenCalledWith(
-      expect.objectContaining({ professionalId: 42, createdByUserId: 7 }),
+      expect.objectContaining({
+        professionalId: 42,
+        createdByUserId: 7,
+        therapeuticProcessId: 31,
+      }),
     );
   });
   it.each([
+    ['professional-unavailable', 403],
     ['occupied', 409],
     ['ambiguous', 409],
+    ['process-conflict', 409],
     ['persistence', 503],
   ] as const)('maps booking %s to %s', async (code, status) => {
     resolver.resolve.mockResolvedValue(42);

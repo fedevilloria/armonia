@@ -1,4 +1,13 @@
-// La implementacion real debe comprobar pertenencia persistida en la transaccion.
+export interface AuthorizedTherapeuticProcess {
+  readonly therapeuticProcessId: number;
+  readonly patientId: number;
+  readonly professionalId: number;
+}
+
+// El resultado solo es valido mientras permanezca abierta la transaccion.
 export interface PatientAccess {
-  canAssign(patientId: number, professionalId: number): Promise<boolean>;
+  resolveForBooking(
+    patientId: number,
+    professionalId: number,
+  ): Promise<AuthorizedTherapeuticProcess | null>;
 }

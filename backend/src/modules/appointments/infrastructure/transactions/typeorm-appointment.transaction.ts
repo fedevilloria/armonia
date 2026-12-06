@@ -11,6 +11,7 @@ import { TypeOrmAppointmentRepository } from '../repositories/typeorm-appointmen
 import { AvailabilityOrmEntity } from '../../../availabilities/infrastructure/persistence/availability.orm-entity';
 import { TypeOrmAvailabilityRepository } from '../../../availabilities/infrastructure/repositories/typeorm-availability.repository';
 import { PatientAccessFactory } from './patient-access.factory';
+import { Profesional } from '../../../../profesionales/entities/profesional.entity';
 export const appointmentExclusionConstraint =
   'EX_appointments_professional_time';
 @Injectable()
@@ -28,6 +29,28 @@ export class TypeOrmAppointmentTransaction implements AppointmentTransaction {
       return await this.dataSource.transaction(
         'READ COMMITTED',
         async (manager) => {
+          // Orden global de reserva: profesional -> disponibilidades -> proceso.
+          // FOR SHARE impide una baja (UPDATE fechaBaja) hasta finalizar esta
+          // transaccion. READ COMMITTED devuelve la fila vigente tras esperar
+          // una actualizacion concurrente; validar el resultado, no el del guard.
+          const professional = await manager
+            .getRepository(Profesional)
+            .createQueryBuilder('professional')
+            .select(['professional.idProfesional', 'professional.fechaBaja'])
+            .where('professional.idProfesional = :professionalId', {
+              professionalId,
+            })
+            .setLock('pessimistic_read', undefined, ['professional'])
+            .getOne();
+          if (
+            !professional ||
+            professional.idProfesional !== professionalId ||
+            professional.fechaBaja !== null
+          )
+            throw new AppointmentException(
+              'professional-unavailable',
+              'No tiene un profesional habilitado asociado',
+            );
           // Orden consistente de bloqueos; FOR SHARE impide cambios en los bloques leidos.
           await manager
             .getRepository(AvailabilityOrmEntity)

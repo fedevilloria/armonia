@@ -29,7 +29,7 @@ describe('CreateAppointmentService', () => {
   const context = {
     appointments: { findByProfessionalAndDate: jest.fn(), save: jest.fn() },
     availabilities: { findByProfessionalAndDay: jest.fn(), save: jest.fn() },
-    patientAccess: { canAssign: jest.fn() },
+    patientAccess: { resolveForBooking: jest.fn() },
   };
   const commits = jest.fn(),
     rollbacks = jest.fn();
@@ -56,7 +56,11 @@ describe('CreateAppointmentService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     clock.now.mockReturnValue(new Date('2026-11-09T12:00:00Z'));
-    context.patientAccess.canAssign.mockResolvedValue(true);
+    context.patientAccess.resolveForBooking.mockResolvedValue({
+      therapeuticProcessId: 31,
+      patientId: 25,
+      professionalId: 42,
+    });
     context.availabilities.findByProfessionalAndDay.mockResolvedValue([
       block(),
     ]);
@@ -74,6 +78,7 @@ describe('CreateAppointmentService', () => {
           new Date('2026-11-09T12:00:00Z'),
           new Date('2026-11-09T12:00:00Z'),
           appointment.createdByUserId,
+          appointment.therapeuticProcessId,
         ),
       ),
     );
@@ -87,20 +92,24 @@ describe('CreateAppointmentService', () => {
       endTime: '10:00',
       status: 'RESERVED',
     });
-    expect(context.patientAccess.canAssign).toHaveBeenCalledWith(25, 42);
+    expect(context.patientAccess.resolveForBooking).toHaveBeenCalledWith(
+      25,
+      42,
+    );
     expect(context.appointments.save).toHaveBeenCalledWith(
       expect.objectContaining({
         professionalId: 42,
         createdByUserId: 7,
+        therapeuticProcessId: 31,
         status: AppointmentStatus.RESERVED,
       }),
     );
     expect(commits).toHaveBeenCalledTimes(1);
   });
-  it.each(['missing', 'foreign'])(
+  it.each(['missing', 'foreign', 'closed-process', 'no-process'])(
     'rejects %s patients with the same generic error',
     async () => {
-      context.patientAccess.canAssign.mockResolvedValue(false);
+      context.patientAccess.resolveForBooking.mockResolvedValue(null);
       await expect(service.execute(42, 7, input)).rejects.toMatchObject({
         code: 'patient-not-found',
         message: 'Paciente no encontrado o no disponible',
@@ -109,6 +118,37 @@ describe('CreateAppointmentService', () => {
       expect(rollbacks).toHaveBeenCalled();
     },
   );
+  it.each([
+    { therapeuticProcessId: 0, patientId: 25, professionalId: 42 },
+    { therapeuticProcessId: 31, patientId: 99, professionalId: 42 },
+    { therapeuticProcessId: 31, patientId: 25, professionalId: 99 },
+  ])(
+    'rejects an inconsistent resolution without saving',
+    async (resolution) => {
+      context.patientAccess.resolveForBooking.mockResolvedValue(resolution);
+      await expect(service.execute(42, 7, input)).rejects.toMatchObject({
+        code: 'process-conflict',
+      });
+      expect(context.appointments.save).not.toHaveBeenCalled();
+      expect(rollbacks).toHaveBeenCalledTimes(1);
+    },
+  );
+  it('rolls back a process conflict before reading availability or saving', async () => {
+    context.patientAccess.resolveForBooking.mockRejectedValue(
+      new AppointmentException(
+        'process-conflict',
+        'No se pudo determinar un proceso terapéutico disponible',
+      ),
+    );
+    await expect(service.execute(42, 7, input)).rejects.toMatchObject({
+      code: 'process-conflict',
+    });
+    expect(
+      context.availabilities.findByProfessionalAndDay,
+    ).not.toHaveBeenCalled();
+    expect(context.appointments.save).not.toHaveBeenCalled();
+    expect(rollbacks).toHaveBeenCalledTimes(1);
+  });
   it.each([
     '2026-11-09T12:30:00Z',
     '2026-11-09T12:30:00.001Z',
@@ -245,4 +285,67 @@ describe('CreateAppointmentService', () => {
       expect(runSpy).not.toHaveBeenCalled();
     },
   );
+  it.each([
+    ['2026-11-09T12:29:59.999Z', true],
+    ['2026-11-09T12:30:00.000Z', false],
+    ['2026-11-09T12:30:00.001Z', false],
+  ] as const)('rechecks time after save at %s', async (afterSave, succeeds) => {
+    const persist = context.appointments.save.getMockImplementation()! as (
+      appointment: Appointment,
+    ) => Promise<Appointment>;
+    context.appointments.save.mockImplementationOnce(
+      async (appointment: Appointment) => {
+        const saved: Appointment = await persist(appointment);
+        clock.now.mockReturnValue(new Date(afterSave));
+        return saved;
+      },
+    );
+    const operation = service.execute(42, 7, input);
+    if (succeeds) {
+      await expect(operation).resolves.toMatchObject({
+        id: 77,
+        patientId: 25,
+        status: 'RESERVED',
+      });
+      expect(commits).toHaveBeenCalledTimes(1);
+      expect(rollbacks).not.toHaveBeenCalled();
+    } else {
+      await expect(operation).rejects.toMatchObject({
+        code: 'invalid',
+        message: 'La fecha y hora de inicio deben ser futuras',
+      });
+      expect(rollbacks).toHaveBeenCalledTimes(1);
+      expect(commits).not.toHaveBeenCalled();
+    }
+    expect(context.appointments.save).toHaveBeenCalledTimes(1);
+    expect(context.appointments.save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        professionalId: 42,
+        patientId: 25,
+        therapeuticProcessId: 31,
+        createdByUserId: 7,
+      }),
+    );
+    // El puerto no ofrece DELETE ni compensaciones: el fallo debe propagarse al rollback.
+    expect(Object.keys(context.appointments).sort()).toEqual([
+      'findByProfessionalAndDate',
+      'save',
+    ]);
+  });
+  it('preserves a save overlap conflict even when the clock reaches the start', async () => {
+    context.appointments.save.mockImplementationOnce(() => {
+      clock.now.mockReturnValue(new Date('2026-11-09T12:30:00Z'));
+      return Promise.reject(
+        new AppointmentException(
+          'occupied',
+          'El horario solicitado ya no est\u00e1 disponible',
+        ),
+      );
+    });
+    await expect(service.execute(42, 7, input)).rejects.toMatchObject({
+      code: 'occupied',
+    });
+    expect(rollbacks).toHaveBeenCalledTimes(1);
+    expect(commits).not.toHaveBeenCalled();
+  });
 });

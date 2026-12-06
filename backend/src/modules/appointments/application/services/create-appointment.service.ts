@@ -1,3 +1,4 @@
+import { isPostgresPositiveInteger } from '../../../../common/validation/postgres-integer';
 import { Injectable } from '@nestjs/common';
 import { Appointment } from '../../domain/entities/appointment.entity';
 import { AppointmentStatus } from '../../domain/enums/appointment-status.enum';
@@ -39,8 +40,7 @@ export class CreateAppointmentService {
     if (
       !isCivilDate(dto.date) ||
       !/^([01]\d|2[0-3]):[0-5]\d$/.test(dto.startTime) ||
-      !Number.isSafeInteger(dto.patientId) ||
-      dto.patientId <= 0
+      !isPostgresPositiveInteger(dto.patientId)
     )
       throw new AppointmentException(
         'invalid',
@@ -52,12 +52,24 @@ export class CreateAppointmentService {
         'La fecha y hora de inicio deben ser futuras',
       );
     return this.transaction.run(professionalId, dto.date, async (context) => {
-      if (
-        !(await context.patientAccess.canAssign(dto.patientId, professionalId))
-      )
+      const process = await context.patientAccess.resolveForBooking(
+        dto.patientId,
+        professionalId,
+      );
+      if (!process)
         throw new AppointmentException(
           'patient-not-found',
           'Paciente no encontrado o no disponible',
+        );
+      if (
+        !Number.isSafeInteger(process.therapeuticProcessId) ||
+        process.therapeuticProcessId <= 0 ||
+        process.patientId !== dto.patientId ||
+        process.professionalId !== professionalId
+      )
+        throw new AppointmentException(
+          'process-conflict',
+          'No se pudo determinar un proceso terapéutico disponible',
         );
       const blocks = await context.availabilities.findByProfessionalAndDay(
         professionalId,
@@ -111,8 +123,15 @@ export class CreateAppointmentService {
         null,
         null,
         userId,
+        process.therapeuticProcessId,
       );
       const saved = await context.appointments.save(appointment);
+      // Revalidar despues de posibles esperas del INSERT, dentro de la transaccion.
+      if (!isFutureStart(dto.date, dto.startTime, this.clock.now()))
+        throw new AppointmentException(
+          'invalid',
+          'La fecha y hora de inicio deben ser futuras',
+        );
       return {
         id: saved.id!,
         patientId: saved.patientId,

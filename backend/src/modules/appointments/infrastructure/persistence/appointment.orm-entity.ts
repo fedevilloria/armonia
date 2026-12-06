@@ -1,5 +1,6 @@
 import {
   Column,
+  Unique,
   Check,
   Exclusion,
   ManyToOne,
@@ -12,6 +13,7 @@ import {
 
 import { Usuario } from '../../../../usuarios/entities/usuario.entity';
 import { AppointmentStatus } from '../../domain/enums/appointment-status.enum';
+import { TherapeuticProcessOrmEntity } from '../../../therapeutic-processes/infrastructure/persistence/therapeutic-process.orm-entity';
 
 /**
  * Representa la estructura de persistencia de un turno
@@ -24,6 +26,11 @@ import { AppointmentStatus } from '../../domain/enums/appointment-status.enum';
 @Exclusion(
   'EX_appointments_professional_time',
   `USING gist ("professional_id" WITH =, tsrange("date" + "start_time", "date" + "end_time", '[)') WITH &&) WHERE ("status" IN ('RESERVED','CONFIRMED','ATTENDED','NOT_ATTENDED'))`,
+)
+@Unique('UQ_appointments_rescheduled_from', ['rescheduledFromId'])
+@Check(
+  'CK_appointments_rescheduled_from_not_self',
+  '"rescheduled_from_id" IS NULL OR "rescheduled_from_id" <> "id"',
 )
 @Entity('appointments')
 export class AppointmentOrmEntity {
@@ -50,6 +57,54 @@ export class AppointmentOrmEntity {
     type: 'integer',
   })
   patientId!: number;
+
+  // Preparado para la migracion aditiva; no seleccionar en consultas legadas.
+  @Column({
+    name: 'therapeutic_process_id',
+    type: 'integer',
+    nullable: true,
+    select: false,
+  })
+  therapeuticProcessId!: number | null;
+
+  @ManyToOne(() => TherapeuticProcessOrmEntity, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+    onUpdate: 'NO ACTION',
+  })
+  @JoinColumn([
+    {
+      name: 'therapeutic_process_id',
+      referencedColumnName: 'idProcesoTerapeutico',
+      foreignKeyConstraintName: 'FK_appointments_therapeutic_process_identity',
+    },
+    {
+      name: 'professional_id',
+      referencedColumnName: 'idProfesional',
+      foreignKeyConstraintName: 'FK_appointments_therapeutic_process_identity',
+    },
+    {
+      name: 'patient_id',
+      referencedColumnName: 'idPaciente',
+      foreignKeyConstraintName: 'FK_appointments_therapeutic_process_identity',
+    },
+  ])
+  therapeuticProcess?: TherapeuticProcessOrmEntity | null;
+
+  @Column({ name: 'rescheduled_from_id', type: 'integer', nullable: true })
+  rescheduledFromId!: number | null;
+
+  @ManyToOne(() => AppointmentOrmEntity, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+    onUpdate: 'NO ACTION',
+  })
+  @JoinColumn({
+    name: 'rescheduled_from_id',
+    referencedColumnName: 'id',
+    foreignKeyConstraintName: 'FK_appointments_rescheduled_from',
+  })
+  rescheduledFrom?: AppointmentOrmEntity | null;
 
   /**
    * Fecha en la cual se realizara el turno.

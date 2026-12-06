@@ -21,6 +21,9 @@ export class Appointment {
     public readonly createdAt: Date | null = null,
     public readonly updatedAt: Date | null = null,
     public readonly createdByUserId: number | null = null,
+    // Undefined: no cargado. Null: legado sin proceso. Nuevas reservas exigen ID.
+    public readonly therapeuticProcessId?: number | null,
+    public readonly rescheduledFromId?: number | null,
   ) {
     const validTime = (time: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
     if (
@@ -29,6 +32,14 @@ export class Appointment {
       professionalId <= 0 ||
       !Number.isSafeInteger(patientId) ||
       patientId <= 0 ||
+      (id === null && therapeuticProcessId == null) ||
+      (therapeuticProcessId != null &&
+        (!Number.isSafeInteger(therapeuticProcessId) ||
+          therapeuticProcessId <= 0)) ||
+      (rescheduledFromId != null &&
+        (!Number.isSafeInteger(rescheduledFromId) ||
+          rescheduledFromId <= 0 ||
+          rescheduledFromId === id)) ||
       !Number.isFinite(date.getTime()) ||
       !isCivilDate(date.toISOString().slice(0, 10)) ||
       date.toISOString().slice(10) !== 'T00:00:00.000Z' ||

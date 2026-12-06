@@ -7,8 +7,12 @@ import {
 const statusCodes: Record<AppointmentErrorCode, number> = {
   invalid: 400,
   'patient-not-found': 404,
+  'appointment-not-found': 404,
+  'invalid-state': 409,
+  'professional-unavailable': 403,
   occupied: 409,
   ambiguous: 409,
+  'process-conflict': 409,
   'invalid-schedule': 500,
   persistence: 503,
 };

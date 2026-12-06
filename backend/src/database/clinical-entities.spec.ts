@@ -115,7 +115,15 @@ describe('Clinical ORM metadata matches existing SQL migrations', () => {
     expect(index.isUnique).toBe(true);
     expect(index.columns.map((c) => c.databaseName)).toEqual(['idPaciente']);
     expect(index.where).toBe('"idEstadoProcesoTerapeutico" = 1');
-    expect(process.uniques).toHaveLength(0);
+    expect(process.uniques).toHaveLength(1);
+    expect(process.uniques[0].name).toBe(
+      'UQ_therapeutic_process_booking_identity',
+    );
+    expect(process.uniques[0].columns.map((c) => c.databaseName)).toEqual([
+      'idProcesoTerapeutico',
+      'idProfesional',
+      'idPaciente',
+    ]);
     expect(process.indices).toHaveLength(1);
   });
 
@@ -150,19 +158,31 @@ describe('Clinical ORM metadata matches existing SQL migrations', () => {
     ).toBe('character varying');
   });
 
-  it('does not add direct patient-professional or appointment-process relations', () => {
+  it('links appointments through processes without a direct patient-professional relation', () => {
     expect(
       source
         .getMetadata(PatientOrmEntity)
         .foreignKeys.some((k) => k.referencedTablePath === 'profesionales'),
     ).toBe(false);
-    expect(
-      source.entityMetadatas
-        .find((m) => m.tableName === 'appointments')!
-        .foreignKeys.some(
-          (k) => k.referencedTablePath === 'procesos_terapeuticos',
-        ),
-    ).toBe(false);
+    const bookingKeys = source.entityMetadatas
+      .find((m) => m.tableName === 'appointments')!
+      .foreignKeys.filter(
+        (k) => k.referencedTablePath === 'procesos_terapeuticos',
+      );
+    expect(bookingKeys).toHaveLength(1);
+    expect(bookingKeys[0].name).toBe(
+      'FK_appointments_therapeutic_process_identity',
+    );
+    expect(bookingKeys[0].columnNames).toEqual([
+      'therapeutic_process_id',
+      'professional_id',
+      'patient_id',
+    ]);
+    expect(bookingKeys[0].referencedColumnNames).toEqual([
+      'idProcesoTerapeutico',
+      'idProfesional',
+      'idPaciente',
+    ]);
   });
 
   it('maps coherent history-process and history-evolution inverses without connecting', () => {
