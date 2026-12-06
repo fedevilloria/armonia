@@ -41,6 +41,7 @@ import { ClinicalEvolutionsModule } from './modules/clinical-evolutions/clinical
         entities: databaseEntities,
 
         synchronize: false,
+        installExtensions: false,
       }),
     }),
 
