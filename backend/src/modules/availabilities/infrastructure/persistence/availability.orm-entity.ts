@@ -1,4 +1,3 @@
-
 import {
   Column,
   Entity,
@@ -41,6 +40,7 @@ export class AvailabilityOrmEntity {
   })
   @JoinColumn({
     name: 'professional_id',
+    foreignKeyConstraintName: 'FK_availabilities_profesional',
     referencedColumnName: 'idProfesional',
   })
   professional!: Profesional;

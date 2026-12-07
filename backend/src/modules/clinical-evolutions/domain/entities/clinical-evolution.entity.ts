@@ -1,10 +1,10 @@
 export class ClinicalEvolution {
-    idEvolucionClinica?: number;
-    idHistoriaClinica?: number;
-    idTurno?: number;
-    descripcion?: string;
+  idEvolucionClinica?: number;
+  idHistoriaClinica?: number;
+  idTurno?: number;
+  descripcion?: string;
 
-    constructor(partial: Partial<ClinicalEvolution>){
-        Object.assign(this, partial);
-    }
+  constructor(partial: Partial<ClinicalEvolution>) {
+    Object.assign(this, partial);
+  }
 }

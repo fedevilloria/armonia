@@ -1,9 +1,14 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { ClinicalHistoryOrmEntity } from '../../infrastructure/persistence/clinical-history.orm-entity';
 import { TherapeuticProcessOrmEntity } from '../../../therapeutic-processes/infrastructure/persistence/therapeutic-process.orm-entity';
+import { ClinicalHistoryOrmEntity } from '../../infrastructure/persistence/clinical-history.orm-entity';
 import { CreateClinicalHistoryDto } from '../dto/create-clinical-history.dto';
+import { translateClinicalPersistenceError } from '../../../../database/clinical-persistence-errors';
 
 @Injectable()
 export class ClinicalHistoryService {
@@ -14,56 +19,35 @@ export class ClinicalHistoryService {
     private readonly therapeuticProcessRepository: Repository<TherapeuticProcessOrmEntity>,
   ) {}
 
-  async create(dto: CreateClinicalHistoryDto, profesionalIdLogueado: number): Promise<ClinicalHistoryOrmEntity> {
+  async create(
+    dto: CreateClinicalHistoryDto,
+    professionalId: number,
+  ): Promise<ClinicalHistoryOrmEntity> {
+    // 1. buscar el proceso terapeutico vinculado
     const proceso = await this.therapeuticProcessRepository.findOne({
-      where: { idProcesoTerapeutico: dto.idProcesoTerapeutico },
+      where: {
+        idProcesoTerapeutico: dto.idProcesoTerapeutico,
+        idProfesional: professionalId,
+      },
     });
 
     if (!proceso) {
-      throw new NotFoundException('El proceso terapéutico especificado no existe.');
+      throw new NotFoundException('Recurso no encontrado');
     }
 
-    if (proceso.idProfesional !== profesionalIdLogueado) {
-      throw new ForbiddenException('No tienes permisos para acceder o modificar información clínica de pacientes ajenos.');
-    }
-
-    // Validación de estado Activo (1 = Activo)
+    // Conserva la regla existente: solo el estado Activo del catalogo persistido.
     if (proceso.idEstadoProcesoTerapeutico !== 1) {
       throw new BadRequestException(
-        'No se puede agregar información a la historia clínica porque el proceso terapéutico no se encuentra activo. Primero debe cambiar su estado a Activo.'
+        'No se puede agregar información a la historia clínica porque el proceso terapéutico no se encuentra activo.',
       );
     }
 
-    const nuevaHistoria = this.clinicalHistoryRepository.create(dto);
-    return await this.clinicalHistoryRepository.save(nuevaHistoria);
-  }
-
-  async update(
-    idHistoriaClinica: number,
-    updateData: Partial<CreateClinicalHistoryDto>,
-    profesionalIdLogueado: number,
-  ): Promise<ClinicalHistoryOrmEntity> {
-    const historia = await this.clinicalHistoryRepository.findOne({
-      where: { idHistoriaClinica },
-      relations: ['procesoTerapeutico'],
-    });
-
-    if (!historia) {
-      throw new NotFoundException('La historia clínica no existe.');
+    // 4. Crear y guardar la historia clinica
+    const clinicalHistory = this.clinicalHistoryRepository.create(dto);
+    try {
+      return await this.clinicalHistoryRepository.save(clinicalHistory);
+    } catch (error: unknown) {
+      throw translateClinicalPersistenceError(error);
     }
-
-    if (historia.procesoTerapeutico.idProfesional !== profesionalIdLogueado) {
-      throw new ForbiddenException('No tienes permisos para modificar esta historia clínica.');
-    }
-
-    // Validación de estado Activo al editar
-    if (historia.procesoTerapeutico.idEstadoProcesoTerapeutico !== 1) {
-      throw new BadRequestException(
-        'No se puede modificar la historia clínica porque el proceso terapéutico está inactivo, dado de alta o derivado.'
-      );
-    }
-
-    Object.assign(historia, updateData);
-    return await this.clinicalHistoryRepository.save(historia);
   }
 }

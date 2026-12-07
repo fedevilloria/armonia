@@ -1,35 +1,98 @@
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
-import { PatientOrmEntity } from '../../../patients/infrastructure/persistence/patient.orm-entity';
-import { OneToOne } from 'typeorm';
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  OneToOne,
+  PrimaryGeneratedColumn,
+  Index,
+  Unique,
+} from 'typeorm';
 import { ClinicalHistoryOrmEntity } from '../../../clinical-histories/infrastructure/persistence/clinical-history.orm-entity';
+import { PatientOrmEntity } from '../../../patients/infrastructure/persistence/patient.orm-entity';
 
+import { Profesional } from '../../../../profesionales/entities/profesional.entity';
+import { TherapeuticProcessStateOrmEntity } from './therapeutic-process-state.orm-entity';
+
+@Index('IDX_proceso_activo_por_paciente', ['paciente'], {
+  unique: true,
+  where: '"idEstadoProcesoTerapeutico" = 1',
+})
+@Unique('UQ_therapeutic_process_booking_identity', [
+  'idProcesoTerapeutico',
+  'idProfesional',
+  'idPaciente',
+])
 @Entity('procesos_terapeuticos')
 export class TherapeuticProcessOrmEntity {
-    @PrimaryGeneratedColumn()
-    idProcesoTerapeutico!: number;
+  @PrimaryGeneratedColumn()
+  idProcesoTerapeutico!: number;
 
-    @Column()
-    idProfesional!: number;
+  @Column()
+  idProfesional!: number;
 
-    @ManyToOne(() => PatientOrmEntity, (paciente) => paciente.procesosTerapeuticos)
-    @JoinColumn({ name: 'idPaciente' })
-    paciente!: PatientOrmEntity;
+  @ManyToOne(() => Profesional, {
+    nullable: false,
+    onDelete: 'NO ACTION',
+    onUpdate: 'NO ACTION',
+  })
+  @JoinColumn({
+    name: 'idProfesional',
+    referencedColumnName: 'idProfesional',
+    foreignKeyConstraintName: 'FK_proceso_profesional',
+  })
+  professional!: Profesional;
 
-    @Column()
-    idEstadoProcesoTerapeutico!: number;
+  // Reutiliza la columna de la relacion existente, sin crear una segunda FK.
+  @Column({ type: 'integer' })
+  idPaciente!: number;
 
-    @Column({type: 'text', nullable: true})
-    observaciones!: string;
+  @ManyToOne(
+    () => PatientOrmEntity,
+    (paciente) => paciente.procesosTerapeuticos,
+    {
+      nullable: false,
+      onDelete: 'NO ACTION',
+      onUpdate: 'NO ACTION',
+    },
+  )
+  @JoinColumn({
+    name: 'idPaciente',
+    referencedColumnName: 'idPaciente',
+    foreignKeyConstraintName: 'FK_f44e41450be30579e7a719a65aa',
+  })
+  paciente!: PatientOrmEntity;
 
-    @Column({type: 'date'})
-    fechaInicio!: Date;
+  @Column()
+  idEstadoProcesoTerapeutico!: number;
 
-    @Column({type: 'date', nullable: true})
-    fechaFinalizacion!: Date;
+  @ManyToOne(() => TherapeuticProcessStateOrmEntity, {
+    nullable: false,
+    onDelete: 'NO ACTION',
+    onUpdate: 'NO ACTION',
+  })
+  @JoinColumn({
+    name: 'idEstadoProcesoTerapeutico',
+    referencedColumnName: 'id',
+    foreignKeyConstraintName: 'FK_proceso_estado',
+  })
+  state!: TherapeuticProcessStateOrmEntity;
 
-    @Column({type: 'text', nullable: true})
-    motivoFinalizacion!: string;
+  @Column({ type: 'text', nullable: true })
+  observaciones!: string;
 
-    @OneToOne(()=> ClinicalHistoryOrmEntity, (historia) => historia.procesoTerapeutico)
-    historiaClinica!: ClinicalHistoryOrmEntity;
+  @Column({ type: 'date' })
+  fechaInicio!: Date;
+
+  @Column({ type: 'date', nullable: true })
+  fechaFinalizacion!: Date;
+
+  @Column({ type: 'text', nullable: true })
+  motivoFinalizacion!: string;
+
+  @OneToOne(
+    () => ClinicalHistoryOrmEntity,
+    (history) => history.procesoTerapeutico,
+  )
+  historiaClinica!: ClinicalHistoryOrmEntity;
 }

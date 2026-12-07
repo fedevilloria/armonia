@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import { DataSource } from 'typeorm';
+import { databaseEntities } from './database/entities';
 
 export const AppDataSource = new DataSource({
   type: 'postgres',
@@ -11,12 +12,10 @@ export const AppDataSource = new DataSource({
   password: process.env.DB_PASSWORD,
   database: process.env.DB_DATABASE,
 
-  entities: [
-    __dirname + '/**/*.orm-entity{.ts,.js}',
-    __dirname + '/**/*.entity{.ts,.js}',
-  ],
+  entities: databaseEntities,
 
   migrations: [__dirname + '/migrations/*{.ts,.js}'],
 
   synchronize: false,
+  installExtensions: false,
 });

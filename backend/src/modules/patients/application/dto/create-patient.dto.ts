@@ -1,39 +1,55 @@
-import { IsBoolean, IsDateString, IsEmail, IsNumber, IsOptional, IsString } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsEmail,
+  IsInt,
+  Min,
+  IsDateString,
+  IsOptional,
+  IsBoolean,
+  ValidateIf,
+} from 'class-validator';
 
 export class CreatePatientDto {
-    @IsString()
-    nombre!: string;
+  @IsString()
+  @IsNotEmpty()
+  nombre!: string;
 
-    @IsString()
-    apellido!: string;
+  @IsString()
+  @IsNotEmpty()
+  apellido!: string;
 
-    @IsString()
-    telefono!: string;
+  @IsString()
+  @IsNotEmpty()
+  telefono!: string;
 
-    @IsEmail()
-    correoElectronico!: string;
+  @IsEmail()
+  correoElectronico!: string;
 
-    @IsNumber()
-    idTipoDocumento!: number;
+  @IsInt()
+  @Min(1)
+  idTipoDocumento!: number;
 
-    @IsString()
-    numeroDocumento!: string;
+  @IsString()
+  @IsNotEmpty()
+  numeroDocumento!: string;
 
-    @IsDateString()
-    fechaNacimiento!: Date;
+  @IsDateString({ strict: true })
+  fechaNacimiento!: string;
 
-    @IsString()
-    direccion!: string;
+  @IsString()
+  @IsNotEmpty()
+  direccion!: string;
 
-    @IsOptional()
-    @IsString()
-    nombreContactoEmergencia?: string;
+  @IsOptional()
+  @IsString()
+  nombreContactoEmergencia?: string;
 
-    @IsOptional()
-    @IsString()
-    telefonoContactoEmergencia?: string;
-    
-    @IsOptional()
-    @IsBoolean()
-    pareja?: boolean;
-}   
+  @IsOptional()
+  @IsString()
+  telefonoContactoEmergencia?: string;
+
+  @ValidateIf((_object: unknown, value: unknown) => value !== undefined)
+  @IsBoolean()
+  pareja?: boolean;
+}

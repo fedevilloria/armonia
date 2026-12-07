@@ -1,20 +1,19 @@
-import { IsNotEmpty, IsNumber, IsString } from "class-validator";
+import { IsNotEmpty, IsNumber, IsString } from 'class-validator';
 
 export class CreateClinicalHistoryDto {
-    @IsNumber()
-    @IsNotEmpty()
-    idProcesoTerapeutico!: number;
+  @IsNumber()
+  @IsNotEmpty()
+  idProcesoTerapeutico!: number;
 
-    @IsString()
-    @IsNotEmpty()
-    motivoConsulta!: string;
+  @IsString()
+  @IsNotEmpty()
+  motivoConsulta!: string;
 
-    @IsString()
-    @IsNotEmpty()
-    antecedentes!: string;
+  @IsString()
+  @IsNotEmpty()
+  antecedentes!: string;
 
-    @IsString()
-    @IsNotEmpty()
-    diagnostico!: string;
-
+  @IsString()
+  @IsNotEmpty()
+  diagnostico!: string;
 }

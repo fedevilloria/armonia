@@ -1,3 +1,4 @@
+import { AuthModule } from '../../auth/auth.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
@@ -7,21 +8,15 @@ import { AvailabilityOrmEntity } from './infrastructure/persistence/availability
 import { TypeOrmAvailabilityRepository } from './infrastructure/repositories/typeorm-availability.repository';
 import { AvailabilityController } from './presentation/controllers/availability.controller';
 
-import { ProfesionalesModule } from '../../profesionales/profesionales.module';
-
 /**
  * Agrupa y configura los componentes relacionados con
  * la gestion de disponibilidades horarias.
  */
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([AvailabilityOrmEntity]),
-    ProfesionalesModule,
-  ],
+  imports: [AuthModule, TypeOrmModule.forFeature([AvailabilityOrmEntity])],
 
-  controllers: [
-    AvailabilityController,
-  ],
+  exports: [AVAILABILITY_REPOSITORY],
+  controllers: [AvailabilityController],
 
   providers: [
     CreateAvailabilityService,

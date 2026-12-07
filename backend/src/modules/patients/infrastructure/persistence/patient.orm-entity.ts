@@ -1,45 +1,69 @@
-import {Entity, Column, PrimaryGeneratedColumn, OneToMany} from 'typeorm';
+import {
+  Entity,
+  Column,
+  PrimaryGeneratedColumn,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  Unique,
+} from 'typeorm';
+import { TipoDocumento } from '../../../../profesionales/entities/tipo-documento.entity';
 import { TherapeuticProcessOrmEntity } from '../../../therapeutic-processes/infrastructure/persistence/therapeutic-process.orm-entity';
 
+@Unique('UQ_patients_tipo_numero_documento', [
+  'idTipoDocumento',
+  'numeroDocumento',
+])
 @Entity('patients') // Nombre de la tabla en PostgreSQL
 export class PatientOrmEntity {
-    @PrimaryGeneratedColumn()
-    idPaciente!: number;
+  @PrimaryGeneratedColumn()
+  idPaciente!: number;
 
-    @Column()
-    nombre!: string;
+  @Column()
+  nombre!: string;
 
-    @Column()
-    apellido!: string;
+  @Column()
+  apellido!: string;
 
-    @Column()
-    telefono!: string;
+  @Column()
+  telefono!: string;
 
-    @Column()
-    correoElectronico!: string;
+  @Column()
+  correoElectronico!: string;
 
-    @Column()
-    idTipoDocumento!: number;
+  @Column()
+  idTipoDocumento!: number;
 
-    @Column()
-    numeroDocumento!: string;
+  @ManyToOne(() => TipoDocumento, {
+    nullable: false,
+    onDelete: 'NO ACTION',
+    onUpdate: 'NO ACTION',
+  })
+  @JoinColumn({
+    name: 'idTipoDocumento',
+    referencedColumnName: 'idTipoDocumento',
+    foreignKeyConstraintName: 'FK_patients_tipo_documento',
+  })
+  documentType!: TipoDocumento;
 
-    @Column({ type: 'date' })
-    fechaNacimiento!: string;
+  @Column()
+  numeroDocumento!: string;
 
-    @Column()
-    direccion!: string;
+  @Column({ type: 'date' })
+  fechaNacimiento!: string;
 
-    @Column({ nullable: true })
-    nombreContactoEmergencia?: string;
+  @Column()
+  direccion!: string;
 
-    @Column({ nullable: true })
-    telefonoContactoEmergencia?: string;
+  @Column({ nullable: true })
+  nombreContactoEmergencia?: string;
 
-    @Column({type: 'boolean', default: false})
-    pareja!: boolean;
+  @Column({ nullable: true })
+  telefonoContactoEmergencia?: string;
 
-    @OneToMany(() => TherapeuticProcessOrmEntity, (proceso) => proceso.paciente)
-    procesosTerapeuticos!: TherapeuticProcessOrmEntity[];
-    
+  @Column({ type: 'boolean', default: false })
+  pareja!: boolean;
+
+  @OneToMany(() => TherapeuticProcessOrmEntity, (proceso) => proceso.paciente)
+  procesosTerapeuticos!: TherapeuticProcessOrmEntity[];
 }

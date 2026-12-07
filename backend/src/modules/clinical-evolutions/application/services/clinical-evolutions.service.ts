@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ForbiddenException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ClinicalEvolutionOrmEntity } from '../../infrastructure/persistence/clinical-evolution.orm-entity';
@@ -14,50 +18,42 @@ export class ClinicalEvolutionService {
     private readonly historyRepository: Repository<ClinicalHistoryOrmEntity>,
   ) {}
 
-  async create(dto: CreateClinicalEvolutionDto, profesionalIdLogueado: number): Promise<ClinicalEvolutionOrmEntity> {
-    const historia = await this.historyRepository.findOne({
-      where: { idHistoriaClinica: dto.idHistoriaClinica },
-      relations: ['procesoTerapeutico'],
-    });
-
-    if (!historia) {
-      throw new NotFoundException('La historia clínica especificada no existe.');
-    }
-
-    // 1. Validar dueño del proceso
-    if (historia.procesoTerapeutico.idProfesional !== profesionalIdLogueado) {
-      throw new ForbiddenException('No tienes permisos para registrar evoluciones en historias clínicas de pacientes ajenos.');
-    }
-
-    // 2. Validar que el proceso esté Activo (1 = Activo)
-    if (historia.procesoTerapeutico.idEstadoProcesoTerapeutico !== 1) {
-      throw new BadRequestException(
-        'No se puede registrar una evolución clínica porque el proceso terapéutico no se encuentra activo.'
-      );
-    }
-
-    const nuevaEvolucion = this.evolutionRepository.create(dto);
-    return await this.evolutionRepository.save(nuevaEvolucion);
+  async create(
+    dto: CreateClinicalEvolutionDto,
+    professionalId: number,
+  ): Promise<ClinicalEvolutionOrmEntity> {
+    await this.requireAccessibleHistory(dto.idHistoriaClinica, professionalId);
+    // Bloqueo deliberado: falta verificar Turno -> Proceso, no basta aceptar idTurno.
+    throw new ServiceUnavailableException(
+      'El registro de evoluciones clínicas no está disponible.',
+    );
   }
 
-  async findAllByHistoriaClinica(idHistoriaClinica: number, profesionalIdLogueado: number): Promise<ClinicalEvolutionOrmEntity[]> {
-    const historia = await this.historyRepository.findOne({
-      where: { idHistoriaClinica },
-      relations: ['procesoTerapeutico'],
-    });
-
-    if (!historia) {
-      throw new NotFoundException('Historia clínica no encontrada.');
-    }
-
-    // Nota: Acá NO bloqueamos si el proceso está cerrado, porque la regla de negocio exige
-    // conservar y permitir consultar la información clínica histórica tras finalizar el proceso.
-    if (historia.procesoTerapeutico.idProfesional !== profesionalIdLogueado) {
-      throw new ForbiddenException('No tienes permisos para consultar las evoluciones de este paciente.');
-    }
-
+  async findAllByHistoriaClinica(
+    idHistoriaClinica: number,
+    professionalId: number,
+  ): Promise<ClinicalEvolutionOrmEntity[]> {
+    await this.requireAccessibleHistory(idHistoriaClinica, professionalId);
     return await this.evolutionRepository.find({
-      where: { idHistoriaClinica },
+      where: {
+        idHistoriaClinica,
+        historiaClinica: {
+          procesoTerapeutico: { idProfesional: professionalId },
+        },
+      },
     });
+  }
+
+  private async requireAccessibleHistory(
+    idHistoriaClinica: number,
+    professionalId: number,
+  ): Promise<void> {
+    const history = await this.historyRepository.findOne({
+      where: {
+        idHistoriaClinica,
+        procesoTerapeutico: { idProfesional: professionalId },
+      },
+    });
+    if (!history) throw new NotFoundException('Recurso no encontrado');
   }
 }
